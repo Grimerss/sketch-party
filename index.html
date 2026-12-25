@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Pangolin&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css" />
-  <!-- PeerJS (WebRTC) & QRCode Generator with CDN fallback -->
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
@@ -29,11 +28,11 @@
       <div class="tape tape-tr"></div>
 
       <header class="lobby-header">
-        <div class="badge-doodle">Семейная игра до 8 человек • На ТВ + смартфонах!</div>
+        <div class="badge-doodle">Семейная игра до 8 человек • 18 героев • На ТВ + смартфонах!</div>
         <h1 class="game-title">
           <span class="hl-yellow">СКЕТЧ</span>-<span class="hl-pink">ПАТИ!</span>
         </h1>
-        <p class="game-subtitle">Сканируйте QR-код камерой телефона — каждый играет со своего экрана!</p>
+        <p class="game-subtitle">Сканируйте QR-код камерой телефона — каждый управляет героем со своего экрана!</p>
       </header>
 
       <div class="lobby-split">
@@ -59,10 +58,11 @@
         <div class="lobby-roster-col">
           <div class="lobby-options">
             <div class="option-group">
-              <span class="option-label">Длина карты:</span>
+              <span class="option-label">Длина поля:</span>
               <div class="segmented-btns" id="map-length-btns">
-                <button type="button" class="seg-btn" data-len="24">Быстрая (24 кл.)</button>
-                <button type="button" class="seg-btn active" data-len="34">Стандарт (34 кл.)</button>
+                <button type="button" class="seg-btn" data-len="45">45 шагов</button>
+                <button type="button" class="seg-btn active" data-len="65">65 шагов</button>
+                <button type="button" class="seg-btn" data-len="85">85 шагов</button>
               </div>
             </div>
             <div class="option-group">
@@ -73,12 +73,10 @@
 
           <div class="roster-header-bar">
             <strong id="roster-count-label">Участники в комнате (0 / 8):</strong>
-            <span class="roster-tip">Подключитесь с телефонов или добавьте ботов</span>
+            <span class="roster-tip">18 рисованных героев на выбор!</span>
           </div>
 
-          <div id="lobby-players-grid" class="players-grid">
-            <!-- Populated dynamically as phones scan QR or local/bot slots added -->
-          </div>
+          <div id="lobby-players-grid" class="players-grid"></div>
 
           <div class="lobby-actions">
             <button id="btn-start-game" class="sketch-btn btn-primary btn-huge">
@@ -93,7 +91,7 @@
     </div>
   </section>
 
-  <!-- ================= HOST SCREEN 2: MAIN TV CANVAS (BOARD & MINIGAMES) ================= -->
+  <!-- ================= HOST SCREEN 2: MAIN TV CANVAS (1360x800) ================= -->
   <section id="screen-game" class="screen">
     <div class="game-stage-wrapper">
       <div id="board-hud" class="board-hud">
@@ -102,9 +100,8 @@
       </div>
 
       <div class="canvas-frame">
-        <canvas id="game-canvas" width="1200" height="720"></canvas>
+        <canvas id="game-canvas" width="1360" height="800"></canvas>
 
-        <!-- Interactive Board Action Bar -->
         <div id="board-action-panel" class="board-action-panel hidden">
           <div id="turn-banner" class="turn-banner">Ход игрока</div>
           <button id="btn-roll-dice" class="sketch-btn btn-roll">
@@ -112,7 +109,6 @@
           </button>
         </div>
 
-        <!-- Toast / Event Banner on Board -->
         <div id="board-toast" class="board-toast hidden"></div>
       </div>
     </div>
@@ -123,7 +119,7 @@
     <div class="notebook-card" style="max-width:400px">
       <div class="tape tape-top"></div>
       <h2 class="mg-title">Подключить телефон</h2>
-      <p class="mg-desc">Можно присоединиться или переподключиться даже во время партии!</p>
+      <p class="mg-desc">Можно присоединиться или переподключиться прямо по ходу партии!</p>
       <canvas id="popup-qr-canvas" width="220" height="220" style="border:2.5px solid #22252a;border-radius:12px"></canvas>
       <div class="room-code-box">
         <span>КОД:</span>
@@ -138,13 +134,13 @@
     <div class="notebook-card mg-intro-card">
       <div class="tape tape-top"></div>
       <div class="mg-tag">МЕЖДУ ХОДАМИ — ВРЕМЯ МИНИ-ИГРЫ!</div>
-      <h2 id="mg-intro-title" class="mg-title">Горячая Бомба!</h2>
+      <h2 id="mg-intro-title" class="mg-title">Мигающие Кубики!</h2>
       <canvas id="mg-preview-canvas" width="380" height="165" class="mg-preview-canvas"></canvas>
       <p id="mg-intro-desc" class="mg-desc"></p>
 
       <div class="mg-reward-strip">
         <span>🏆 Награда за победу:</span>
-        <strong id="mg-reward-text">1 место: +2 клетки сразу и +2 к кубику!</strong>
+        <strong id="mg-reward-text">1 место: +3 клетки сразу и +2 к кубику!</strong>
       </div>
 
       <div id="mg-controls-list" class="mg-controls-list"></div>
@@ -173,7 +169,7 @@
     <div class="notebook-card practice-card">
       <div class="tape tape-top"></div>
       <h2 class="mg-title">Выбери мини-игру</h2>
-      <p class="mg-desc">Все подключённые смартфоны сразу переключатся в нужный режим пульта!</p>
+      <p class="mg-desc">Все подключённые телефоны сразу переключатся в нужный режим!</p>
       <div id="practice-mg-grid" class="practice-mg-grid"></div>
       <button id="btn-close-practice" class="sketch-btn btn-secondary">Закрыть</button>
     </div>
@@ -199,16 +195,15 @@
   <!-- ================= MOBILE CONTROLLER SCREEN (PHONES) ================= -->
   <!-- ===================================================================== -->
   <section id="screen-mobile" class="mobile-screen hidden">
-    <!-- Top Mobile Status Strip -->
     <header class="mob-topbar">
       <div class="mob-brand">✏️ Скетч-Пати</div>
       <div id="mob-conn-badge" class="mob-conn-badge">Подключение...</div>
     </header>
 
-    <!-- VIEW 1: JOIN & PICK CHARACTER -->
+    <!-- VIEW 1: JOIN & PICK CHARACTER (18 HEROES!) -->
     <div id="mob-view-join" class="mob-view">
       <div class="mob-card">
-        <h2 class="mob-title">Твой герой</h2>
+        <h2 class="mob-title">Выбери героя <span id="mob-char-counter" style="font-size:1.1rem;color:#4e545f">(1/18)</span></h2>
 
         <label class="mob-field-label" for="mob-name-input">Твоё имя:</label>
         <input id="mob-name-input" class="mob-input" type="text" maxlength="12" placeholder="Например: Мама, Папа, Саша" autocomplete="off" />
@@ -227,30 +222,27 @@
       </div>
     </div>
 
-    <!-- VIEW 2: LOBBY & BOARD CONTROLLER -->
+    <!-- VIEW 2: LOBBY & BOARD CONTROLLER + 16 EXPRESSIVE EMOTIONS -->
     <div id="mob-view-board" class="mob-view hidden">
       <div id="mob-player-header" class="mob-player-banner">
         <span id="mob-me-name">Игрок</span>
         <span id="mob-me-stats">В лобби</span>
       </div>
 
-      <!-- Dynamic Center Area on Phone -->
       <div class="mob-center-stage">
-        <!-- Shown while in Lobby -->
         <div id="mob-lobby-box" class="mob-action-box">
           <p class="mob-status-text">Ты на большом экране! Ждём всю семью 🎉</p>
           <button type="button" id="mob-btn-wave" class="sketch-btn btn-secondary mob-full-btn">
             👋 Помахать на ТВ!
           </button>
           <button type="button" id="mob-btn-edit" class="sketch-btn mob-full-btn">
-            ✏️ Сменить имя / героя
+            ✏️ Сменить имя / героя (18 шт.)
           </button>
           <button type="button" id="mob-btn-host-start" class="sketch-btn btn-primary mob-full-btn hidden">
             🚀 ВСЕ ГОТОВЫ — НАЧАТЬ!
           </button>
         </div>
 
-        <!-- Shown when it's YOUR TURN to roll dice! -->
         <div id="mob-roll-box" class="mob-action-box hidden">
           <div class="mob-turn-alert">🌟 ТВОЙ ХОД! 🌟</div>
           <button type="button" id="mob-btn-roll" class="mob-giant-dice-btn">
@@ -260,13 +252,11 @@
           </button>
         </div>
 
-        <!-- Shown when choosing a family member target on Surprise tile! -->
         <div id="mob-target-box" class="mob-action-box hidden">
           <div id="mob-target-prompt" class="mob-turn-alert">🎁 Выбери игрока:</div>
           <div id="mob-target-buttons" class="mob-target-grid"></div>
         </div>
 
-        <!-- Shown when Host modal needs confirmation (Start Mini-Game / Continue) -->
         <div id="mob-modal-confirm-box" class="mob-action-box hidden">
           <div id="mob-confirm-title" class="mob-turn-alert">Время мини-игры!</div>
           <p id="mob-confirm-desc" class="mob-status-text"></p>
@@ -275,25 +265,37 @@
           </button>
         </div>
 
-        <!-- Shown while watching another family member's turn -->
         <div id="mob-watch-box" class="mob-action-box hidden">
           <div id="mob-watch-turn" class="mob-status-text">Сейчас ходит другой игрок...</div>
-          <p class="mob-sub-hint">Отправляй эмоции на большой экран 👇</p>
+          <p class="mob-sub-hint">Отправляй живые эмоции на большой экран 👇</p>
         </div>
       </div>
 
-      <!-- Bottom Emoji Reaction Bar -->
-      <div class="mob-emoji-bar">
-        <button type="button" class="mob-emoji-btn" data-emoji="😂">😂</button>
-        <button type="button" class="mob-emoji-btn" data-emoji="🔥">🔥</button>
-        <button type="button" class="mob-emoji-btn" data-emoji="😱">😱</button>
-        <button type="button" class="mob-emoji-btn" data-emoji="👏">👏</button>
-        <button type="button" class="mob-emoji-btn" data-emoji="❤️">❤️</button>
-        <button type="button" class="mob-emoji-btn" data-emoji="💣">💣</button>
+      <!-- 16 Expressive Family Emoji Reactions (changes hero's face & jumps on TV!) -->
+      <div class="mob-emoji-section">
+        <div class="mob-emoji-label">Эмоции героя на экране:</div>
+        <div class="mob-emoji-bar">
+          <button type="button" class="mob-emoji-btn" data-emoji="😂">😂</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="🤣">🤣</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="😱">😱</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="😎">😎</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="🥳">🥳</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="😭">😭</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="😡">😡</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="🤯">🤯</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="🔥">🔥</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="👏">👏</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="❤️">❤️</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="👍">👍</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="👎">👎</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="👀">👀</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="🍀">🍀</button>
+          <button type="button" class="mob-emoji-btn" data-emoji="👑">👑</button>
+        </div>
       </div>
     </div>
 
-    <!-- VIEW 3: ACTION MINI-GAME CONTROLLER (JOYSTICK / D-PAD) -->
+    <!-- VIEW 3: ACTION MINI-GAME CONTROLLER (BLINKING CUBES & HOT BOMB) -->
     <div id="mob-view-joystick" class="mob-view hidden">
       <div class="mob-mg-top">
         <strong id="mob-joy-title">Мини-игра!</strong>
@@ -301,14 +303,12 @@
       </div>
       <div id="mob-joy-status" class="mob-joy-alert">Смотри на большой экран и беги!</div>
 
-      <!-- Smooth Circular Touch Joystick -->
       <div id="mob-joystick-wrap" class="mob-joystick-wrap">
         <div id="mob-joystick-base" class="mob-joystick-base">
           <div id="mob-joystick-knob" class="mob-joystick-knob"></div>
         </div>
       </div>
 
-      <!-- Alternative 4-Button Cross D-Pad (great for kids & grandparents!) -->
       <div id="mob-dpad-wrap" class="mob-dpad-wrap hidden">
         <button type="button" class="dpad-btn dpad-up" data-dx="0" data-dy="-1">▲</button>
         <div class="dpad-mid-row">
@@ -319,24 +319,33 @@
       </div>
     </div>
 
-    <!-- VIEW 4: FAMILY QUIZ CONTROLLER (A / B / C / D ANSWERS) -->
+    <!-- VIEW 4: FAMILY QUIZ CONTROLLER (A / B / C / D) -->
     <div id="mob-view-quiz" class="mob-view hidden">
       <div class="mob-quiz-header">
         <span class="mg-tag">🧠 СЕМЕЙНАЯ ВИКТОРИНА</span>
         <p id="mob-quiz-question" class="mob-quiz-q">Готовься отвечать!</p>
       </div>
-      <div id="mob-quiz-options" class="mob-quiz-grid">
-        <!-- 4 large colored buttons A, B, C, D -->
-      </div>
+      <div id="mob-quiz-options" class="mob-quiz-grid"></div>
       <div id="mob-quiz-feedback" class="mob-quiz-feedback hidden">Ответ принят! Ждём остальных...</div>
     </div>
 
-    <!-- VIEW 5: RAPID TAP / BALLOON PUMP CONTROLLER -->
+    <!-- VIEW 5: PURE BALLOON RACE PUMP CONTROLLER -->
     <div id="mob-view-tapper" class="mob-view hidden">
-      <div id="mob-tap-banner" class="mob-tap-banner">🎈 Надуй шарик быстрее всех!</div>
+      <div id="mob-tap-banner" class="mob-tap-banner">🎈 Накачано: 0% — Первым дойди до 100%!</div>
       <button type="button" id="mob-btn-rapid-tap" class="mob-giant-tap-btn state-go">
-        <span id="mob-tap-icon" class="tap-emoji">🎈👆</span>
-        <strong id="mob-tap-label">ЖМИ БЫСТРЕЕ!</strong>
+        <span class="tap-emoji">🎈👆</span>
+        <strong>КАЧАЙ БЫСТРЕЕ!</strong>
+        <small style="font-size:1rem">Жми без остановки!</small>
+      </button>
+    </div>
+
+    <!-- VIEW 6: FIRST PRESS REFLEX SHOWDOWN CONTROLLER -->
+    <div id="mob-view-reaction" class="mob-view hidden">
+      <div id="mob-react-round" class="mob-tap-banner">⚡ Кто Первый Нажмёт! • Раунд 1/3</div>
+      <button type="button" id="mob-btn-reaction" class="mob-giant-tap-btn state-stop">
+        <span id="mob-react-icon" class="tap-emoji">🔴✋</span>
+        <strong id="mob-react-label">ЖДИ СИГНАЛА...</strong>
+        <small id="mob-react-sub" style="font-size:1rem">Не нажми раньше времени!</small>
       </button>
     </div>
   </section>
