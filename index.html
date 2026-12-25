@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Скетч-Пати! — Вечеринка в Тетрадке</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Pangolin&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- SVG Filters for authentic hand-drawn wobbly marker lines -->
+  <svg class="svg-defs" aria-hidden="true">
+    <defs>
+      <filter id="wobbly-border">
+        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="3" result="noise" seed="2" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.2" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="wobbly-strong">
+        <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" result="noise" seed="7" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="5" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Top Floating Controls -->
+  <div class="top-controls">
+    <button id="btn-sound" class="sketch-icon-btn" title="Звук Вкл/Выкл">🔊</button>
+    <button id="btn-practice-menu" class="sketch-icon-btn hidden" title="Мини-игры">🎮 Мини-игры</button>
+    <button id="btn-restart-top" class="sketch-icon-btn hidden" title="В главное меню">🏠 Меню</button>
+  </div>
+
+  <!-- ================= SCREEN 1: LOBBY / SETUP ================= -->
+  <section id="screen-lobby" class="screen active">
+    <div class="notebook-sheet lobby-sheet">
+      <div class="spiral-binding" aria-hidden="true"></div>
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+
+      <header class="lobby-header">
+        <div class="badge-doodle">На одном экране • 2–4 игрока</div>
+        <h1 class="game-title">
+          <span class="hl-yellow">СКЕТЧ</span>-<span class="hl-pink">ПАТИ!</span>
+        </h1>
+        <p class="game-subtitle">Бросай бумажный кубик, беги по тетрадной карте и выживай в мини-играх!</p>
+      </header>
+
+      <!-- Settings Bar -->
+      <div class="lobby-options">
+        <div class="option-group">
+          <span class="option-label">Количество участников:</span>
+          <div class="segmented-btns" id="player-count-btns">
+            <button type="button" class="seg-btn active" data-count="2">2 игрока</button>
+            <button type="button" class="seg-btn" data-count="3">3 игрока</button>
+            <button type="button" class="seg-btn" data-count="4">4 игрока</button>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <span class="option-label">Длина карты:</span>
+          <div class="segmented-btns" id="map-length-btns">
+            <button type="button" class="seg-btn" data-len="24">Быстрая (24 кл.)</button>
+            <button type="button" class="seg-btn active" data-len="34">Стандарт (34 кл.)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Player Cards Grid -->
+      <div id="lobby-players-grid" class="players-grid">
+        <!-- Populated dynamically by main.js -->
+      </div>
+
+      <div class="lobby-actions">
+        <button id="btn-start-game" class="sketch-btn btn-primary btn-huge">
+          🎲 НАЧАТЬ ГОНКУ!
+        </button>
+        <button id="btn-open-minigames" class="sketch-btn btn-secondary">
+          💣 Потренировать мини-игры
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SCREEN 2: MAIN GAME CANVAS (BOARD & MINIGAMES) ================= -->
+  <section id="screen-game" class="screen">
+    <div class="game-stage-wrapper">
+      <!-- Top HUD for Board Mode -->
+      <div id="board-hud" class="board-hud">
+        <div id="hud-players" class="hud-players"></div>
+        <div id="hud-round-badge" class="hud-round-badge">Раунд 1</div>
+      </div>
+
+      <!-- Main High-DPI Sketch Canvas -->
+      <div class="canvas-frame">
+        <canvas id="game-canvas" width="1200" height="720"></canvas>
+
+        <!-- Interactive Board Action Bar (Bottom Center) -->
+        <div id="board-action-panel" class="board-action-panel hidden">
+          <div id="turn-banner" class="turn-banner">Ход Игрока 1</div>
+          <button id="btn-roll-dice" class="sketch-btn btn-roll">
+            🎲 БРОСИТЬ КУБИК! <span id="roll-key-hint" class="key-pill">Пробел</span>
+          </button>
+        </div>
+
+        <!-- Toast / Event Banner on Board -->
+        <div id="board-toast" class="board-toast hidden"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MODAL: MINI-GAME INTRO ================= -->
+  <div id="modal-mg-intro" class="modal-overlay hidden">
+    <div class="notebook-card mg-intro-card">
+      <div class="tape tape-top"></div>
+      <div class="mg-tag">МЕЖДУ ХОДАМИ — ВРЕМЯ МИНИ-ИГРЫ!</div>
+      <h2 id="mg-intro-title" class="mg-title">Горячая Бомба!</h2>
+      <canvas id="mg-preview-canvas" width="380" height="170" class="mg-preview-canvas"></canvas>
+      <p id="mg-intro-desc" class="mg-desc"></p>
+
+      <div class="mg-reward-strip">
+        <span>🏆 Награда победителю:</span>
+        <strong id="mg-reward-text">+2 клетки вперёд и +2 к следующему кубику!</strong>
+      </div>
+
+      <div id="mg-controls-list" class="mg-controls-list"></div>
+
+      <button id="btn-start-minigame" class="sketch-btn btn-primary btn-huge">
+        🚀 ПОГНАЛИ! <span class="key-pill">Пробел</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: MINI-GAME RESULT ================= -->
+  <div id="modal-mg-result" class="modal-overlay hidden">
+    <div class="notebook-card mg-result-card">
+      <div class="tape tape-top"></div>
+      <div class="mg-tag">ИТОГИ МИНИ-ИГРЫ</div>
+      <h2 id="mg-result-headline" class="mg-title">Победил Игрок 1!</h2>
+      <div id="mg-result-list" class="mg-result-list"></div>
+      <button id="btn-mg-continue" class="sketch-btn btn-primary">
+        Назад на карту! ➔ <span class="key-pill">Пробел</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: PRACTICE MINI-GAME PICKER ================= -->
+  <div id="modal-practice" class="modal-overlay hidden">
+    <div class="notebook-card practice-card">
+      <div class="tape tape-top"></div>
+      <h2 class="mg-title">Выбери мини-игру</h2>
+      <p class="mg-desc">Отличный способ размяться перед большой гонкой на карте!</p>
+      <div id="practice-mg-grid" class="practice-mg-grid"></div>
+      <button id="btn-close-practice" class="sketch-btn btn-secondary">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: FINAL VICTORY PODIUM ================= -->
+  <div id="modal-victory" class="modal-overlay hidden">
+    <div class="notebook-card victory-card">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+      <div class="mg-tag">★ ФИНИШ ДОСТИГНУТ! ★</div>
+      <h2 id="victory-title" class="victory-headline">Чемпион Тетрадки!</h2>
+      <canvas id="victory-canvas" width="500" height="230" class="victory-canvas"></canvas>
+      <div id="victory-standings" class="victory-standings"></div>
+      <div class="victory-actions">
+        <button id="btn-play-again" class="sketch-btn btn-primary btn-huge">🔄 Новая партия</button>
+        <button id="btn-back-lobby" class="sketch-btn btn-secondary">✏️ Сменить героев</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/sketch.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/minigames.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
