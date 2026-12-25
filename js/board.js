@@ -1,9 +1,8 @@
-// Winding Sketchbook Board Map, Dice Rolling & Tile Events
+// Winding Sketchbook Board Map, Dice Rolling & Tile Events (Supports up to 8 Family Players!)
 const BoardGame = (() => {
   const W = 1200;
   const H = 720;
 
-  // Control waypoints across the 2-page notebook spread (left page -> spine bridge -> right page)
   const WAYPOINTS = [
     { x: 115, y: 595 },
     { x: 265, y: 610 },
@@ -15,7 +14,7 @@ const BoardGame = (() => {
     { x: 185, y: 200 },
     { x: 350, y: 175 },
     { x: 505, y: 235 },
-    { x: 600, y: 255 }, // crosses spiral spine!
+    { x: 600, y: 255 },
     { x: 705, y: 220 },
     { x: 865, y: 165 },
     { x: 1035, y: 195 },
@@ -28,9 +27,7 @@ const BoardGame = (() => {
     { x: 1085, y: 530 }
   ];
 
-  // Sample smooth polyline with arc-length parameterization so tiles are evenly spaced
   function sampleEvenPoints(totalTiles) {
-    // Subdivide waypoints using Catmull-Rom splines
     const pts = [WAYPOINTS[0], ...WAYPOINTS, WAYPOINTS[WAYPOINTS.length - 1]];
     const dense = [];
     for (let i = 0; i < pts.length - 3; i++) {
@@ -57,7 +54,6 @@ const BoardGame = (() => {
     }
     dense.push(WAYPOINTS[WAYPOINTS.length - 1]);
 
-    // Compute cumulative arc length
     const cumLen = [0];
     for (let i = 1; i < dense.length; i++) {
       const dx = dense[i].x - dense[i - 1].x;
@@ -83,7 +79,7 @@ const BoardGame = (() => {
 
   function buildBoard(totalTiles = 34) {
     const coords = sampleEvenPoints(totalTiles);
-    const tiles = coords.map((pt, idx) => {
+    return coords.map((pt, idx) => {
       let type = 'normal';
       let value = 0;
       let shortcutTo = null;
@@ -93,7 +89,6 @@ const BoardGame = (() => {
       } else if (idx === totalTiles) {
         type = 'finish';
       } else {
-        // Carefully balanced fun pattern of special tiles
         if (idx === 5 || idx === 19) {
           type = 'shortcut';
           shortcutTo = Math.min(totalTiles - 2, idx + 3);
@@ -113,22 +108,12 @@ const BoardGame = (() => {
         }
       }
 
-      return {
-        index: idx,
-        x: pt.x,
-        y: pt.y,
-        type,
-        value,
-        shortcutTo
-      };
+      return { index: idx, x: pt.x, y: pt.y, type, value, shortcutTo };
     });
-
-    return tiles;
   }
 
-  // Tile palette & labels
   const TILE_STYLE = {
-    start: { fill: '#8ce99a', label: 'СТАРТ', r: 29 },
+    start: { fill: '#8ce99a', label: 'СТАРТ', r: 30 },
     finish: { fill: '#ffd43b', label: 'ФИНИШ', r: 34 },
     normal: { fill: '#fff9db', label: '', r: 22 },
     boost: { fill: '#69db7c', label: '+2', r: 24 },
@@ -138,31 +123,43 @@ const BoardGame = (() => {
     shortcut: { fill: '#74c0fc', label: '📎', r: 24 }
   };
 
-  function drawMarginDoodles(ctx, timeSec) {
+  function drawMarginDoodles(ctx, timeSec, roomCode) {
     ctx.save();
     // Top-left doodle sun
-    const sx = 92, sy = 76;
-    Sketch.sketchCircle(ctx, sx, sy, 22, { fill: '#ffe066', lineWidth: 2, wobble: 1.2, seed: 5 });
+    const sx = 88, sy = 72;
+    Sketch.sketchCircle(ctx, sx, sy, 21, { fill: '#ffe066', lineWidth: 2, wobble: 1.2, seed: 5 });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + Math.sin(timeSec * 1.5) * 0.08;
       Sketch.sketchLine(
         ctx,
-        sx + Math.cos(a) * 28,
-        sy + Math.sin(a) * 28,
-        sx + Math.cos(a) * 38,
-        sy + Math.sin(a) * 38,
+        sx + Math.cos(a) * 26,
+        sy + Math.sin(a) * 26,
+        sx + Math.cos(a) * 36,
+        sy + Math.sin(a) * 36,
         { lineWidth: 2, seed: i }
       );
     }
-    // Cute sunglasses on sun
     ctx.fillStyle = Sketch.INK;
-    ctx.fillRect(sx - 12, sy - 5, 10, 7);
-    ctx.fillRect(sx + 2, sy - 5, 10, 7);
+    ctx.fillRect(sx - 11, sy - 5, 9, 6);
+    ctx.fillRect(sx + 2, sy - 5, 9, 6);
     Sketch.sketchLine(ctx, sx - 2, sy - 3, sx + 2, sy - 3, { lineWidth: 2 });
 
-    // Doodle Paper Airplane near top center-left
+    // Room Code Sticky Note on top-left so latecomers can still join mid-game!
+    if (roomCode) {
+      Sketch.sketchRoundRect(ctx, 138, 22, 185, 48, 10, {
+        fill: '#e7f5ff',
+        shadow: true,
+        lineWidth: 2
+      });
+      ctx.fillStyle = Sketch.INK;
+      ctx.font = 'bold 14px Pangolin, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`📱 Код комнаты: ${roomCode}`, 230, 47);
+    }
+
+    // Paper Airplane
     ctx.save();
-    ctx.translate(310 + Math.sin(timeSec * 1.6) * 8, 86 + Math.cos(timeSec * 2.1) * 4);
+    ctx.translate(390 + Math.sin(timeSec * 1.6) * 8, 76 + Math.cos(timeSec * 2.1) * 4);
     ctx.rotate(-0.15);
     ctx.fillStyle = '#e7f5ff';
     ctx.strokeStyle = Sketch.INK;
@@ -178,7 +175,7 @@ const BoardGame = (() => {
     Sketch.sketchLine(ctx, -28, 10, -48, 15, { dash: [4, 5], lineWidth: 1.6 });
     ctx.restore();
 
-    // Marker Volcano doodle on right page top-left
+    // Volcano
     ctx.save();
     ctx.translate(725, 95);
     ctx.fillStyle = '#d9a066';
@@ -192,12 +189,11 @@ const BoardGame = (() => {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Lava puffs
     Sketch.sketchCircle(ctx, -4, -20 - (timeSec * 12) % 10, 6, { fill: '#ff6b6b', lineWidth: 1.5 });
     Sketch.sketchCircle(ctx, 7, -26 - (timeSec * 9) % 12, 4.5, { fill: '#ffa94d', lineWidth: 1.5 });
     ctx.restore();
 
-    // Legend sticky note in top-right corner
+    // Legend sticky note
     Sketch.sketchRoundRect(ctx, 915, 22, 252, 104, 10, {
       fill: 'rgba(255, 249, 219, 0.92)',
       shadow: true,
@@ -218,11 +214,11 @@ const BoardGame = (() => {
 
   function renderBoard(ctx, state, timeSec) {
     Sketch.drawNotebookPage(ctx, W, H, { doubleSpread: true });
-    drawMarginDoodles(ctx, timeSec);
+    drawMarginDoodles(ctx, timeSec, state.roomCode);
 
     const tiles = state.tiles;
 
-    // 1. Draw shortcut paperclip bridges first
+    // 1. Shortcut paperclip bridges
     tiles.forEach((tile) => {
       if (tile.type === 'shortcut' && tile.shortcutTo !== null) {
         const dest = tiles[tile.shortcutTo];
@@ -240,7 +236,7 @@ const BoardGame = (() => {
       }
     });
 
-    // 2. Draw hand-drawn dashed pencil path between consecutive tiles
+    // 2. Dashed path
     for (let i = 0; i < tiles.length - 1; i++) {
       const a = tiles[i];
       const b = tiles[i + 1];
@@ -253,12 +249,11 @@ const BoardGame = (() => {
       });
     }
 
-    // 3. Draw each tile
+    // 3. Tiles
     tiles.forEach((tile, idx) => {
       const st = TILE_STYLE[tile.type] || TILE_STYLE.normal;
 
       if (tile.type === 'finish') {
-        // Big celebratory star pedestal
         Sketch.sketchCircle(ctx, tile.x, tile.y, st.r, {
           fill: '#fff3bf',
           shadow: true,
@@ -274,7 +269,7 @@ const BoardGame = (() => {
       }
 
       if (tile.type === 'start') {
-        Sketch.sketchRoundRect(ctx, tile.x - 32, tile.y - 24, 64, 48, 12, {
+        Sketch.sketchRoundRect(ctx, tile.x - 36, tile.y - 26, 72, 52, 12, {
           fill: st.fill,
           shadow: true,
           lineWidth: 2.8,
@@ -319,7 +314,6 @@ const BoardGame = (() => {
         ctx.fillText('📎', tile.x, tile.y + 1);
       }
 
-      // Tiny tile number underneath special tiles
       if (tile.type !== 'normal') {
         ctx.fillStyle = 'rgba(34, 37, 42, 0.65)';
         ctx.font = '11px Pangolin, sans-serif';
@@ -327,8 +321,7 @@ const BoardGame = (() => {
       }
     });
 
-    // 4. Draw Players on their current/interpolated positions!
-    // Group non-moving players on the same tile so they fan out neatly
+    // 4. Draw up to 8 Family Players neatly fanned out!
     const tileGroups = {};
     state.players.forEach((p) => {
       if (!p.animating) {
@@ -337,10 +330,9 @@ const BoardGame = (() => {
       }
     });
 
-    // Find current leader tile (>0) for crown display
     const maxTile = Math.max(...state.players.map((p) => p.tile));
+    const pawnScale = state.players.length > 5 ? 0.74 : 0.82;
 
-    // Sort by Y so lower pawns render in front
     const drawList = state.players.map((p, idx) => {
       let px, py;
       if (p.animating && p.renderPos) {
@@ -351,10 +343,10 @@ const BoardGame = (() => {
         const grp = tileGroups[p.tile] || [p];
         const slot = grp.indexOf(p);
         const count = grp.length;
-        const spread = count > 1 ? 16 : 0;
-        const angle = (slot / count) * Math.PI * 2 - Math.PI / 4;
+        const spread = count > 1 ? Math.min(34, 12 + count * 3) : 0;
+        const angle = (slot / count) * Math.PI * 2 - Math.PI / 3;
         px = t.x + (count > 1 ? Math.cos(angle) * spread : 0);
-        py = t.y - 12 + (count > 1 ? Math.sin(angle) * (spread * 0.6) : 0);
+        py = t.y - 12 + (count > 1 ? Math.sin(angle) * (spread * 0.62) : 0);
       }
       return { p, idx, px, py };
     });
@@ -363,31 +355,37 @@ const BoardGame = (() => {
 
     drawList.forEach(({ p, idx, px, py }) => {
       const isTurn = idx === state.currentPlayerIdx;
-      // Highlight ring under active player
       if (isTurn) {
         ctx.save();
         ctx.strokeStyle = '#ff922b';
         ctx.lineWidth = 3;
         ctx.setLineDash([6, 4]);
         ctx.beginPath();
-        ctx.ellipse(px, py + 22, 26, 10, 0, 0, Math.PI * 2);
+        ctx.ellipse(px, py + 21, 25, 9, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
-      Sketch.drawCharacter(ctx, p.charId, px, py, 0.82, {
+      const activeEmoji = p.reactionUntil && p.reactionUntil > timeSec ? p.reactionEmoji : null;
+      const waveJump = p.waveUntil && p.waveUntil > timeSec
+        ? Math.abs(Math.sin((p.waveUntil - timeSec) * 16)) * 18
+        : 0;
+
+      Sketch.drawCharacter(ctx, p.charId, px, py, pawnScale, {
         time: timeSec,
         moving: p.animating,
         mood: p.mood || 'normal',
         facing: p.facing || 1,
         crown: maxTile > 0 && p.tile === maxTile,
-        label: `И${p.id}`,
+        label: p.shortName || p.name,
         labelColor: p.badgeColor,
+        reactionEmoji: activeEmoji,
+        waveJump,
         seed: p.id * 11
       });
     });
 
-    // 5. Floating popups & dust particles on board
+    // 5. Floating popups
     state.particles.forEach((pt) => {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -408,14 +406,13 @@ const BoardGame = (() => {
       ctx.restore();
     });
 
-    // 6. Active Dice Roll Animation in Center
+    // 6. Active Dice Roll Animation
     if (state.diceAnim && state.diceAnim.active) {
       const da = state.diceAnim;
       ctx.save();
-      // Subtle translucent spotlight behind dice
-      ctx.fillStyle = 'rgba(252, 250, 242, 0.72)';
+      ctx.fillStyle = 'rgba(252, 250, 242, 0.76)';
       ctx.beginPath();
-      ctx.arc(W / 2, H / 2 - 20, 108, 0, Math.PI * 2);
+      ctx.arc(W / 2, H / 2 - 20, 112, 0, Math.PI * 2);
       ctx.fill();
 
       const bounceY = Math.sin(da.progress * Math.PI) * -45;
@@ -434,7 +431,7 @@ const BoardGame = (() => {
         const txt = da.bonus > 0
           ? `Кубик ${da.finalValue} + Бонус ${da.bonus} = ${total} шагов!`
           : `Выпало: ${da.finalValue}!`;
-        Sketch.sketchRoundRect(ctx, W / 2 - 155, H / 2 + 54, 310, 42, 12, {
+        Sketch.sketchRoundRect(ctx, W / 2 - 165, H / 2 + 54, 330, 42, 12, {
           fill: '#ffe066',
           shadow: true,
           lineWidth: 2.6

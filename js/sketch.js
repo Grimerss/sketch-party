@@ -1,8 +1,8 @@
-// Hand-drawn Sketchbook Canvas Renderer & Doodle Characters
+// Hand-drawn Sketchbook Canvas Renderer & 10 Family Doodle Characters
 const Sketch = (() => {
   const INK = '#22252a';
 
-  // 6 funny hand-drawn notebook characters
+  // 10 funny hand-drawn notebook characters (plenty for a 7-8 person family!)
   const CHARACTERS = [
     {
       id: 'cat',
@@ -45,35 +45,58 @@ const Sketch = (() => {
       color: '#b2f2bb',
       accent: '#ffec99',
       quirk: 'Смотрит сразу на старт и на финиш'
+    },
+    {
+      id: 'dog',
+      name: 'Пёсель Шарик',
+      color: '#ffd8a8',
+      accent: '#d9822b',
+      quirk: 'Виляет хвостом быстрее всех в семье!'
+    },
+    {
+      id: 'owl',
+      name: 'Сова Умник',
+      color: '#66d9e8',
+      accent: '#ffe066',
+      quirk: 'Знает ответы на все вопросы викторины'
+    },
+    {
+      id: 'donut',
+      name: 'Пончик Глазурь',
+      color: '#faa2c1',
+      accent: '#f3d9fa',
+      quirk: 'Сладкий чемпион с цветной посыпкой'
+    },
+    {
+      id: 'shark',
+      name: 'Акула Бульк',
+      color: '#91a7ff',
+      accent: '#e7f5ff',
+      quirk: 'Улыбается во все тридцать два зуба!'
     }
   ];
 
-  // Deterministic hash in [-1, 1] for boiling-line hand-drawn jitter
   function hash(seed) {
     const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
     return (x - Math.floor(x)) * 2 - 1;
   }
 
   function boilTick(timeSec = performance.now() / 1000) {
-    return Math.floor(timeSec * 8); // 8 fps hand-drawn line boil
+    return Math.floor(timeSec * 8);
   }
 
-  // Draw notebook paper background with grid, margins, spiral binding & doodles
   function drawNotebookPage(ctx, w, h, opts = {}) {
     const doubleSpread = opts.doubleSpread !== false;
 
-    // Warm paper fill
     ctx.fillStyle = '#fcfaf2';
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle paper vignette
     const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.25, w * 0.5, h * 0.5, w * 0.72);
     grad.addColorStop(0, 'rgba(255,255,255,0)');
     grad.addColorStop(1, 'rgba(205,190,155,0.22)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Blue notebook graph cells
     const cell = 26;
     ctx.strokeStyle = 'rgba(110, 158, 212, 0.23)';
     ctx.lineWidth = 1;
@@ -88,7 +111,6 @@ const Sketch = (() => {
     }
     ctx.stroke();
 
-    // Red vertical margin lines
     ctx.strokeStyle = 'rgba(232, 88, 88, 0.42)';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
@@ -100,7 +122,6 @@ const Sketch = (() => {
     }
     ctx.stroke();
 
-    // Optional center notebook spine & metal rings for double-page spread
     if (doubleSpread) {
       const cx = w / 2;
       const spineGrad = ctx.createLinearGradient(cx - 22, 0, cx + 22, 0);
@@ -117,7 +138,6 @@ const Sketch = (() => {
       ctx.lineTo(cx, h);
       ctx.stroke();
 
-      // Spiral rings down center spine
       for (let y = 28; y < h - 20; y += 44) {
         ctx.fillStyle = '#3c4048';
         ctx.beginPath();
@@ -134,7 +154,6 @@ const Sketch = (() => {
       }
     }
 
-    // Faint coffee cup stain doodle in corner
     ctx.save();
     ctx.strokeStyle = 'rgba(165, 120, 72, 0.14)';
     ctx.lineWidth = 4;
@@ -148,7 +167,6 @@ const Sketch = (() => {
     ctx.restore();
   }
 
-  // Wobbly hand-drawn line
   function sketchLine(ctx, x1, y1, x2, y2, opts = {}) {
     const stroke = opts.stroke || INK;
     const width = opts.lineWidth || 2.5;
@@ -171,7 +189,6 @@ const Sketch = (() => {
     ctx.restore();
   }
 
-  // Wobbly circle with slightly offset marker fill + double ink pass
   function sketchCircle(ctx, x, y, r, opts = {}) {
     const seed = (opts.seed || 1) + boilTick() * 0.23;
     const amp = opts.wobble !== undefined ? opts.wobble : 1.5;
@@ -185,7 +202,6 @@ const Sketch = (() => {
     }
 
     if (opts.fill) {
-      // Offset marker fill (like coloring slightly outside the ink lines!)
       ctx.fillStyle = opts.fill;
       ctx.beginPath();
       const steps = 14;
@@ -201,7 +217,6 @@ const Sketch = (() => {
       ctx.fill();
     }
 
-    // Ink outline (1.5 passes for hand-drawn pen feel)
     ctx.strokeStyle = opts.stroke || INK;
     ctx.lineWidth = opts.lineWidth || 2.6;
     ctx.lineCap = 'round';
@@ -223,7 +238,6 @@ const Sketch = (() => {
     ctx.restore();
   }
 
-  // Wobbly rounded sticky-note rectangle
   function sketchRoundRect(ctx, x, y, w, h, r = 10, opts = {}) {
     const seed = (opts.seed || 1) + boilTick() * 0.19;
     const amp = opts.wobble !== undefined ? opts.wobble : 1.4;
@@ -266,7 +280,6 @@ const Sketch = (() => {
     ctx.restore();
   }
 
-  // Hand-drawn 5-point star
   function sketchStar(ctx, cx, cy, outerR, innerR, fill = '#ffd43b', seed = 1) {
     const s = seed + boilTick() * 0.3;
     ctx.save();
@@ -289,7 +302,6 @@ const Sketch = (() => {
     ctx.restore();
   }
 
-  // Draw hand-drawn 3D paper dice
   function drawPaperDice(ctx, cx, cy, size, value = 6, angle = 0, bonus = 0) {
     ctx.save();
     ctx.translate(cx, cy);
@@ -298,19 +310,16 @@ const Sketch = (() => {
     const half = size / 2;
     const depth = size * 0.18;
 
-    // Drop shadow on paper
     ctx.fillStyle = 'rgba(34, 37, 42, 0.2)';
     ctx.beginPath();
     ctx.roundRect(-half + 6, -half + 10, size + depth * 0.7, size + depth * 0.5, 12);
     ctx.fill();
 
-    // 3D side extrude faces (hand-shaded cream paper)
     ctx.fillStyle = '#e9e0c9';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.8;
     ctx.lineJoin = 'round';
 
-    // Right face
     ctx.beginPath();
     ctx.moveTo(half, -half + 4);
     ctx.lineTo(half + depth, -half - depth * 0.5 + 4);
@@ -320,7 +329,6 @@ const Sketch = (() => {
     ctx.fill();
     ctx.stroke();
 
-    // Top face
     ctx.fillStyle = '#f3ebd6';
     ctx.beginPath();
     ctx.moveTo(-half + 4, -half);
@@ -331,7 +339,6 @@ const Sketch = (() => {
     ctx.fill();
     ctx.stroke();
 
-    // Main front face
     sketchRoundRect(ctx, -half, -half, size, size, 12, {
       fill: '#fffef8',
       stroke: INK,
@@ -339,7 +346,6 @@ const Sketch = (() => {
       seed: 42 + value
     });
 
-    // Draw pips (dots 1..6)
     const o = size * 0.25;
     const pipMap = {
       1: [[0, 0]],
@@ -361,7 +367,6 @@ const Sketch = (() => {
       });
     });
 
-    // Optional golden bonus sticker on corner
     if (bonus > 0) {
       sketchCircle(ctx, half + 6, -half - 4, 18, {
         fill: '#ffd43b',
@@ -379,10 +384,8 @@ const Sketch = (() => {
     ctx.restore();
   }
 
-  // Draw eyes helper based on mood
   function drawEyes(ctx, lx, rx, y, mood, seed) {
     if (mood === 'dizzy') {
-      // X X eyes
       [[lx, y], [rx, y]].forEach(([ex, ey]) => {
         sketchLine(ctx, ex - 4, ey - 4, ex + 4, ey + 4, { lineWidth: 2.3, wobble: 0.4, seed });
         sketchLine(ctx, ex + 4, ey - 4, ex - 4, ey + 4, { lineWidth: 2.3, wobble: 0.4, seed: seed + 2 });
@@ -390,7 +393,6 @@ const Sketch = (() => {
       return;
     }
     if (mood === 'happy') {
-      // Happy ^ ^ arches
       [[lx, y], [rx, y]].forEach(([ex, ey]) => {
         ctx.strokeStyle = INK;
         ctx.lineWidth = 2.5;
@@ -414,7 +416,7 @@ const Sketch = (() => {
     ctx.fill();
   }
 
-  // Draw any of the 6 hand-drawn characters!
+  // Draw any of the 10 hand-drawn family characters!
   function drawCharacter(ctx, charId, x, y, scale = 1, state = {}) {
     const char = CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0];
     const t = state.time !== undefined ? state.time : performance.now() / 1000;
@@ -422,15 +424,15 @@ const Sketch = (() => {
     const mood = state.mood || 'normal';
     const facing = state.facing || 1;
     const seed = state.seed || 1;
+    const waveJump = state.waveJump || 0; // extra jump when player taps "Wave!" on phone
 
-    const bounce = moving ? Math.abs(Math.sin(t * 14)) * 5 : Math.sin(t * 3.2 + seed) * 2;
+    const bounce = (moving ? Math.abs(Math.sin(t * 14)) * 5 : Math.sin(t * 3.2 + seed) * 2) + waveJump;
     const legSwing = moving ? Math.sin(t * 16) * 7 : 0;
 
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
 
-    // Ground pencil shadow
     if (state.shadow !== false) {
       ctx.fillStyle = 'rgba(34, 37, 42, 0.18)';
       ctx.beginPath();
@@ -441,18 +443,16 @@ const Sketch = (() => {
     ctx.translate(0, -bounce);
     ctx.scale(facing, 1);
 
-    // Stick legs (except ghost which floats!)
     if (char.id !== 'ghost') {
       ctx.strokeStyle = INK;
       ctx.lineWidth = 3;
       ctx.lineCap = 'round';
-      // Left leg
       ctx.beginPath();
       ctx.moveTo(-8, 14);
       ctx.lineTo(-9 - legSwing * 0.5, 25);
       ctx.lineTo(-14 - legSwing * 0.5, 25);
       ctx.stroke();
-      // Right leg
+
       ctx.beginPath();
       ctx.moveTo(8, 14);
       ctx.lineTo(9 + legSwing * 0.5, 25);
@@ -460,9 +460,8 @@ const Sketch = (() => {
       ctx.stroke();
     }
 
-    // ---- CHARACTER BODIES ----
+    // ---- 10 CHARACTER BODIES ----
     if (char.id === 'cat') {
-      // Curvy spring tail
       ctx.strokeStyle = INK;
       ctx.lineWidth = 3.2;
       ctx.beginPath();
@@ -471,7 +470,6 @@ const Sketch = (() => {
       ctx.quadraticCurveTo(-30, 2 + tailWag, -25, -10 + tailWag);
       ctx.stroke();
 
-      // Ears
       ctx.fillStyle = char.color;
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.6;
@@ -485,11 +483,9 @@ const Sketch = (() => {
         ctx.stroke();
       });
 
-      // Chubby cat head/body
       sketchCircle(ctx, 0, -2, 20, { fill: char.color, seed });
       drawEyes(ctx, -7, 7, -6, mood, seed);
 
-      // Whiskers & crooked grin
       sketchLine(ctx, -16, -2, -26, -5, { lineWidth: 1.8, seed: 1 });
       sketchLine(ctx, -16, 2, -26, 4, { lineWidth: 1.8, seed: 2 });
       sketchLine(ctx, 16, -2, 26, -5, { lineWidth: 1.8, seed: 3 });
@@ -498,16 +494,14 @@ const Sketch = (() => {
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      if (mood === 'panic') {
-        ctx.arc(0, 6, 4.5, 0, Math.PI * 2);
-      } else {
+      if (mood === 'panic') ctx.arc(0, 6, 4.5, 0, Math.PI * 2);
+      else {
         ctx.moveTo(-6, 4);
         ctx.quadraticCurveTo(-3, 8, 0, 4);
         ctx.quadraticCurveTo(3, 8, 7, 3);
       }
       ctx.stroke();
     } else if (char.id === 'cactus') {
-      // Terracotta pot bottom
       ctx.fillStyle = '#e88d5a';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.5;
@@ -520,21 +514,15 @@ const Sketch = (() => {
       ctx.fill();
       ctx.stroke();
 
-      // Cactus arms
       sketchRoundRect(ctx, -25, -13, 11, 8, 4, { fill: char.color, seed: seed + 4 });
       sketchRoundRect(ctx, 14, -17, 11, 8, 4, { fill: char.color, seed: seed + 5 });
-
-      // Main cactus body
       sketchRoundRect(ctx, -14, -26, 28, 31, 13, { fill: char.color, seed });
 
-      // Prickly pencil spikes
       [[-15, -20, -19, -23], [15, -22, 19, -25], [-15, -6, -19, -7], [15, -7, 19, -8]].forEach(([a, b, c, d]) => {
         sketchLine(ctx, a, b, c, d, { lineWidth: 1.8, wobble: 0.4 });
       });
 
-      // Little pink flower on head
       sketchCircle(ctx, 0, -29, 5.5, { fill: '#ff8fab', lineWidth: 2, seed: 8 });
-
       drawEyes(ctx, -6, 6, -13, mood, seed);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.2;
@@ -543,7 +531,6 @@ const Sketch = (() => {
       else ctx.arc(0, -6, 5, 0.15 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
     } else if (char.id === 'dino') {
-      // Tail & back spikes
       ctx.fillStyle = '#ffd43b';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
@@ -557,17 +544,12 @@ const Sketch = (() => {
         ctx.stroke();
       });
 
-      // Chubby dino body + snout
       sketchCircle(ctx, -2, 0, 19, { fill: char.color, seed });
       sketchRoundRect(ctx, 2, -18, 20, 15, 7, { fill: char.color, seed: seed + 2 });
-
-      // Tiny T-rex arms
       sketchLine(ctx, 11, 4, 19, 1, { lineWidth: 2.6, seed: 3 });
       sketchLine(ctx, 19, 1, 18, 5, { lineWidth: 2.2, seed: 4 });
-
       drawEyes(ctx, -3, 7, -12, mood, seed);
 
-      // Cute fang tooth
       ctx.fillStyle = '#fff';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 1.8;
@@ -579,7 +561,6 @@ const Sketch = (() => {
       ctx.fill();
       ctx.stroke();
     } else if (char.id === 'ghost') {
-      // Wavy floating ghost sheet
       const wave = Math.sin(t * 7 + seed) * 2.5;
       ctx.fillStyle = char.color;
       ctx.strokeStyle = INK;
@@ -594,13 +575,10 @@ const Sketch = (() => {
       ctx.fill();
       ctx.stroke();
 
-      // Backwards doodle cap
       sketchRoundRect(ctx, -15, -28, 26, 9, 4, { fill: '#ff8fab', seed: 11 });
       sketchLine(ctx, -15, -21, -26, -20, { lineWidth: 3.5 });
-
       drawEyes(ctx, -6, 7, -8, mood, seed);
 
-      // Cheeky stuck-out tongue
       ctx.fillStyle = '#ff6b6b';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
@@ -610,23 +588,15 @@ const Sketch = (() => {
       ctx.fill();
       ctx.stroke();
     } else if (char.id === 'robot') {
-      // Spring antenna + glowing bulb
       sketchLine(ctx, 0, -20, -3, -27, { lineWidth: 2.2 });
       sketchLine(ctx, -3, -27, 3, -31, { lineWidth: 2.2 });
       sketchCircle(ctx, 1, -34, 4.5, { fill: '#ffe066', lineWidth: 2 });
-
-      // Ear bolts
       sketchRoundRect(ctx, -23, -10, 5, 10, 2, { fill: '#adb5bd' });
       sketchRoundRect(ctx, 18, -10, 5, 10, 2, { fill: '#adb5bd' });
-
-      // Boxy cardboard head/body
       sketchRoundRect(ctx, -18, -20, 36, 36, 7, { fill: char.color, seed });
-      // Inner screen visor
       sketchRoundRect(ctx, -13, -14, 26, 15, 4, { fill: '#e7f5ff', lineWidth: 2 });
-
       drawEyes(ctx, -6, 6, -7, mood, seed);
 
-      // Zig-zag robot mouth
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -636,39 +606,130 @@ const Sketch = (() => {
       ctx.lineTo(8, 7);
       ctx.stroke();
     } else if (char.id === 'frog') {
-      // Wide froggy body
       sketchCircle(ctx, 0, 1, 20, { fill: char.color, seed });
-
-      // Big popped eyes on top of head
       sketchCircle(ctx, -10, -18, 8.5, { fill: char.color, seed: seed + 1 });
       sketchCircle(ctx, 10, -18, 8.5, { fill: char.color, seed: seed + 2 });
       drawEyes(ctx, -10, 10, -18, mood, seed);
 
-      // Rosy cheeks
       ctx.fillStyle = 'rgba(255, 135, 135, 0.55)';
       ctx.beginPath();
       ctx.arc(-12, 2, 4.2, 0, Math.PI * 2);
       ctx.arc(12, 2, 4.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Big goofy frog smile
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      if (mood === 'panic') {
-        ctx.arc(0, 4, 5, 0, Math.PI * 2);
-      } else {
-        ctx.arc(0, -1, 11, 0.15 * Math.PI, 0.85 * Math.PI);
-      }
+      if (mood === 'panic') ctx.arc(0, 4, 5, 0, Math.PI * 2);
+      else ctx.arc(0, -1, 11, 0.15 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
+    } else if (char.id === 'dog') {
+      // Wagging puppy tail
+      const wag = Math.sin(t * 14 + seed) * 6;
+      sketchLine(ctx, -17, 6, -27, -4 + wag, { lineWidth: 4, seed: 3 });
+
+      // Floppy brown puppy ears
+      sketchRoundRect(ctx, -23, -16, 9, 20, 4, { fill: '#c97a3e', seed: 1 });
+      sketchRoundRect(ctx, 14, -16, 9, 20, 4, { fill: '#c97a3e', seed: 2 });
+
+      // Puppy head
+      sketchCircle(ctx, 0, -2, 19.5, { fill: char.color, seed });
+      drawEyes(ctx, -7, 7, -7, mood, seed);
+
+      // Cute black nose + happy tongue
+      sketchCircle(ctx, 0, 1, 3.8, { fill: INK, lineWidth: 1.5 });
+      ctx.fillStyle = '#ff8787';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 7, 4.2, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (char.id === 'owl') {
+      // Little wings
+      sketchRoundRect(ctx, -24, -6, 8, 16, 4, { fill: '#3bc9db', seed: 4 });
+      sketchRoundRect(ctx, 16, -6, 8, 16, 4, { fill: '#3bc9db', seed: 5 });
+
+      // Plump owl body
+      sketchCircle(ctx, 0, -2, 20, { fill: char.color, seed });
+      // Ear tufts
+      sketchLine(ctx, -13, -19, -18, -28, { lineWidth: 3 });
+      sketchLine(ctx, 13, -19, 18, -28, { lineWidth: 3 });
+
+      // Big round professor glasses!
+      sketchCircle(ctx, -8, -6, 8, { fill: '#fff', lineWidth: 2.4 });
+      sketchCircle(ctx, 8, -6, 8, { fill: '#fff', lineWidth: 2.4 });
+      sketchLine(ctx, -1, -6, 1, -6, { lineWidth: 2.4 });
+      drawEyes(ctx, -8, 8, -6, mood, seed);
+
+      // Golden beak
+      ctx.fillStyle = '#fab005';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-4, 1);
+      ctx.lineTo(4, 1);
+      ctx.lineTo(0, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (char.id === 'donut') {
+      // Outer golden dough ring + pink frosting
+      sketchCircle(ctx, 0, -2, 21, { fill: '#f0b27a', seed });
+      sketchCircle(ctx, 0, -3, 18, { fill: char.color, lineWidth: 2, seed: seed + 1 });
+      // Donut hole center
+      sketchCircle(ctx, 0, 2, 5.2, { fill: '#fcfaf2', lineWidth: 2, seed: seed + 2 });
+
+      // Colorful sprinkles!
+      sketchLine(ctx, -11, -13, -7, -15, { stroke: '#ffd43b', lineWidth: 2.6 });
+      sketchLine(ctx, 8, -14, 12, -11, { stroke: '#4dabf7', lineWidth: 2.6 });
+      sketchLine(ctx, -13, 4, -10, 8, { stroke: '#69db7c', lineWidth: 2.6 });
+      sketchLine(ctx, 11, 5, 14, 2, { stroke: '#fff', lineWidth: 2.6 });
+
+      drawEyes(ctx, -7, 7, -7, mood, seed);
+    } else if (char.id === 'shark') {
+      // Dorsal fin on top & tail fin
+      ctx.fillStyle = char.color;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-4, -20);
+      ctx.lineTo(2, -33);
+      ctx.lineTo(10, -19);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      sketchCircle(ctx, 0, -1, 20, { fill: char.color, seed });
+      // White shark belly
+      ctx.fillStyle = '#edf2ff';
+      ctx.beginPath();
+      ctx.arc(1, 5, 13, 0, Math.PI);
+      ctx.fill();
+
+      drawEyes(ctx, -7, 8, -8, mood, seed);
+
+      // Big toothy grin!
+      ctx.fillStyle = '#fff';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(1, 2, 9, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      sketchLine(ctx, -4, 4, -2, 8, { lineWidth: 1.6 });
+      sketchLine(ctx, 1, 4, 1, 9, { lineWidth: 1.6 });
+      sketchLine(ctx, 6, 4, 4, 8, { lineWidth: 1.6 });
     }
 
-    ctx.scale(facing, 1); // unflip for overhead props/labels
+    ctx.scale(facing, 1);
 
-    // Golden Crown if leader or winner
+    // Golden Crown
     if (state.crown) {
       ctx.save();
-      ctx.translate(0, -37);
+      ctx.translate(0, -38);
       ctx.fillStyle = '#ffd43b';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.2;
@@ -686,14 +747,13 @@ const Sketch = (() => {
       ctx.restore();
     }
 
-    // Sizzling cartoon bomb overhead (for Hot Bomb mini-game!)
+    // Sizzling cartoon bomb overhead
     if (state.hasBomb) {
       const pulse = 1 + Math.sin(t * 18) * 0.09;
       ctx.save();
-      ctx.translate(0, -44);
+      ctx.translate(0, -45);
       ctx.scale(pulse, pulse);
       sketchCircle(ctx, 0, 0, 14, { fill: '#2b2f36', stroke: INK, lineWidth: 2.5 });
-      // Fuse + spark
       ctx.strokeStyle = '#c97a3e';
       ctx.lineWidth = 2.6;
       ctx.beginPath();
@@ -704,19 +764,37 @@ const Sketch = (() => {
       ctx.restore();
     }
 
-    // Player tag badge (P1..P4)
+    // Player Name Tag Badge (auto-widens for real family names like "Мама", "Дедушка"!)
     if (state.label) {
       ctx.save();
-      const badgeY = state.hasBomb ? -68 : (state.crown ? -54 : -40);
-      sketchRoundRect(ctx, -18, badgeY - 10, 36, 18, 6, {
+      ctx.font = 'bold 12px Pangolin, sans-serif';
+      const textW = ctx.measureText(state.label).width;
+      const bw = Math.max(36, Math.min(108, textW + 14));
+      const badgeY = state.hasBomb ? -70 : (state.crown ? -55 : -41);
+      sketchRoundRect(ctx, -bw / 2, badgeY - 10, bw, 19, 6, {
         fill: state.labelColor || '#fff',
         lineWidth: 2
       });
       ctx.fillStyle = INK;
-      ctx.font = 'bold 12px Pangolin, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(state.label, 0, badgeY - 1);
+      ctx.fillText(state.label, 0, badgeY - 0.5);
+      ctx.restore();
+    }
+
+    // Live Emoji Reaction Speech Bubble sent from Phone!
+    if (state.reactionEmoji) {
+      ctx.save();
+      const ry = state.hasBomb ? -98 : -74;
+      sketchCircle(ctx, 18, ry, 17, {
+        fill: '#fff',
+        shadow: true,
+        lineWidth: 2.2
+      });
+      ctx.font = '19px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(state.reactionEmoji, 18, ry + 1);
       ctx.restore();
     }
 
