@@ -1,6 +1,5 @@
-// Main Host Coordinator for Sketch Party (QR Phone Multiplayer up to 8 Family Players!)
+// Main Host Coordinator v3 — 45-85 Step Boards, Slower Pawn Pacing, 18 Heroes, 16 Emotions & 5 Mini-Games
 (() => {
-  // If opened on a smartphone via ?room=XXXX, run MobileController instead of TV Host!
   if (MobileController.init()) {
     return;
   }
@@ -11,22 +10,19 @@
     '#d0bfff', '#ffe066', '#66d9e8', '#ffc078'
   ];
 
-  // Dynamic Roster (supports Phone players, Keyboard players, and Bots up to 8!)
   const roster = [];
   let nextPlayerId = 1;
-  let mapLength = 34;
+  let mapLength = 65; // Default 65 steps (45 / 65 / 85 options)
 
-  // Match State
-  let mode = 'lobby'; // 'lobby' | 'board' | 'minigame' | 'victory'
+  let mode = 'lobby';
   let practiceMode = false;
   let boardState = null;
   let mgSession = null;
   let lastMgIdx = -1;
   let pendingMgId = null;
   let lastMgRecipients = [];
-  let activeSurpriseChoice = null; // when phone player picks a family member target!
+  let activeSurpriseChoice = null;
 
-  // DOM References
   const screenLobby = document.getElementById('screen-lobby');
   const screenGame = document.getElementById('screen-game');
   const lobbyGrid = document.getElementById('lobby-players-grid');
@@ -143,7 +139,6 @@
     const charObj = Sketch.CHARACTERS.find((c) => c.id === payload.charId) || Sketch.CHARACTERS[0];
     const cleanName = (payload.name || charObj.name.split(' ')[0]).trim().slice(0, 12);
 
-    // Check if returning/reconnecting player (even mid-game!)
     let existing = findPlayerByToken(token);
     if (existing) {
       existing.connected = true;
@@ -157,7 +152,6 @@
       return;
     }
 
-    // New player joining
     const targetList = boardState ? boardState.players : roster;
     if (targetList.length >= MAX_PLAYERS) return;
 
@@ -167,7 +161,7 @@
       idx: slotIdx,
       token,
       connected: true,
-      controlMode: 'phone', // 'phone' | 'local' | 'bot'
+      controlMode: 'phone',
       isBot: false,
       localKeyIdx: 0,
       name: cleanName,
@@ -176,13 +170,14 @@
       charName: charObj.name,
       badgeColor: BADGE_COLORS[slotIdx % BADGE_COLORS.length],
       tile: 0,
+      stepsLeft: 0,
       diceBonus: 0,
       mgWins: 0,
       animating: false,
       renderPos: null,
       facing: 1,
       mood: 'normal',
-      waveUntil: performance.now() / 1000 + 1.2
+      waveUntil: performance.now() / 1000 + 1.3
     };
 
     if (boardState) {
@@ -212,15 +207,33 @@
     const nowSec = performance.now() / 1000;
 
     if (payload.type === 'wave') {
-      player.waveUntil = nowSec + 1.3;
+      player.waveUntil = nowSec + 1.4;
       player.reactionEmoji = '👋';
-      player.reactionUntil = nowSec + 1.8;
+      player.reactionUntil = nowSec + 2.2;
       SketchAudio.hop(2);
       if (mode === 'lobby') renderLobbyCards();
     } else if (payload.type === 'emoji') {
+      // Expressive 16-emoji reaction: changes character face, makes them jump & bursts floating emojis on TV!
       player.reactionEmoji = payload.emoji;
-      player.reactionUntil = nowSec + 2.4;
-      SketchAudio.click();
+      player.reactionUntil = nowSec + 3.4;
+      player.waveUntil = nowSec + 0.95;
+      SketchAudio.hop(4);
+
+      if (mode === 'board' && boardState) {
+        const t = boardState.tiles[Math.min(boardState.tiles.length - 1, Math.max(0, player.tile))];
+        for (let k = 0; k < 3; k++) {
+          boardState.particles.push({
+            x: t.x + (Math.random() - 0.5) * 44,
+            y: t.y - 42 - k * 10,
+            vx: (Math.random() - 0.5) * 35,
+            vy: -42 - Math.random() * 25,
+            text: payload.emoji,
+            font: '26px sans-serif',
+            life: 1.5,
+            maxLife: 1.5
+          });
+        }
+      }
     } else if (payload.type === 'start_match') {
       if (mode === 'lobby' && roster.length >= 2) {
         startMatch();
@@ -249,7 +262,6 @@
     }
   }
 
-  // Broadcast live state to all connected phones!
   function syncPhones() {
     const list = boardState ? boardState.players : roster;
 
@@ -279,11 +291,15 @@
       const qObj = mgSession.gameId === 'family_quiz'
         ? mgSession.quizQuestions[Math.min(mgSession.quizIdx, mgSession.quizQuestions.length - 1)]
         : null;
+      const holder = mgSession.bombHolderIdx >= 0 ? mgSession.actors[mgSession.bombHolderIdx] : null;
       mgInfo = {
         gameId: mgSession.gameId,
         controlType: mgSession.controlType,
         title: mgSession.title,
-        redLight: mgSession.lightState === 'red',
+        bombHolderName: holder && holder.alive ? holder.player.name : '',
+        bombSeconds: holder && holder.alive ? Math.max(1, Math.ceil(mgSession.bombFuse)) : 0,
+        reactRound: mgSession.reactRound,
+        reactSubPhase: mgSession.reactSubPhase,
         qIndex: mgSession.quizIdx,
         phase: mgSession.quizSubPhase,
         question: qObj ? qObj.q : '',
@@ -328,7 +344,9 @@
             diceBonus: p.diceBonus || 0,
             mgAlive: actor ? actor.alive : true,
             hasBomb: Boolean(mgSession && actor && mgSession.bombHolderIdx === actor.idx),
-            balloonPct: actor ? Math.round(actor.balloon || 0) : 0
+            balloonPct: actor ? Math.round(actor.balloon || 0) : 0,
+            reactState: actor ? actor.reactState : 'waiting',
+            reactMs: actor ? actor.reactMs : null
           }
         },
         p.token
@@ -336,7 +354,6 @@
     });
   }
 
-  // Add Bot or Keyboard slot manually from Host Lobby
   function addLocalOrBotSlot(isBot) {
     if (roster.length >= MAX_PLAYERS) return;
     SketchAudio.click();
@@ -360,6 +377,7 @@
       charName: char.name,
       badgeColor: BADGE_COLORS[slotIdx % BADGE_COLORS.length],
       tile: 0,
+      stepsLeft: 0,
       diceBonus: 0,
       mgWins: 0
     });
@@ -383,7 +401,7 @@
         <div class="empty-roster-card">
           <div style="font-size:2.2rem">📱✨</div>
           <strong>Ждём подключения семьи!</strong>
-          <span>Наведите камеру телефона на QR-код слева — каждый выберет своё имя и героя прямо на смартфоне.</span>
+          <span>Наведите камеру телефона на QR-код слева — каждый выберет своё имя и одного из 18 героев!</span>
           <span style="font-size:0.88rem">(Или нажмите «+ С клавиатуры» / «+ Бот» выше)</span>
         </div>
       `;
@@ -396,11 +414,9 @@
       const char = Sketch.CHARACTERS.find((c) => c.id === p.charId) || Sketch.CHARACTERS[0];
 
       let ctrlLabel = '📱 Смартфон';
-      if (p.controlMode === 'bot') {
-        ctrlLabel = '🤖 Компьютер';
-      } else if (p.controlMode === 'local') {
-        const sch = MiniGames.CONTROL_SCHEMES[p.localKeyIdx || 0];
-        ctrlLabel = `⌨️ ${sch.label}`;
+      if (p.controlMode === 'bot') ctrlLabel = '🤖 Компьютер';
+      else if (p.controlMode === 'local') {
+        ctrlLabel = `⌨️ ${MiniGames.CONTROL_SCHEMES[p.localKeyIdx || 0].label}`;
       }
 
       const card = document.createElement('div');
@@ -466,7 +482,6 @@
     btnSound.textContent = muted ? '🔇' : '🔊';
   });
 
-  // Ensure at least 2 participants when starting (adds friendly bots if testing alone)
   function ensureMinimumPlayers() {
     if (roster.length === 0) {
       addLocalOrBotSlot(false);
@@ -483,6 +498,7 @@
       idx,
       badgeColor: BADGE_COLORS[idx % BADGE_COLORS.length],
       tile: 0,
+      stepsLeft: 0,
       diceBonus: 0,
       mgWins: 0,
       animating: false,
@@ -492,9 +508,9 @@
     }));
   }
 
-  // ================= BOARD GAME FLOW =================
+  // ================= BOARD GAME FLOW (SLOWER DELIBERATE HOPS!) =================
   let toastTimer = null;
-  function showBoardToast(msg, bg = '#ffe066', duration = 2400) {
+  function showBoardToast(msg, bg = '#ffe066', duration = 2600) {
     boardToast.textContent = msg;
     boardToast.style.background = bg;
     boardToast.classList.remove('hidden');
@@ -507,7 +523,7 @@
   function spawnBoardText(x, y, text, color = '#22252a') {
     if (!boardState) return;
     boardState.particles.push({
-      x, y, vx: 0, vy: -38, text, color, life: 1.35, maxLife: 1.35
+      x, y, vx: 0, vy: -34, text, color, life: 1.45, maxLife: 1.45
     });
   }
 
@@ -584,7 +600,7 @@
         if (mode === 'board' && boardState && boardState.waitingForRoll) {
           triggerDiceRoll();
         }
-      }, 750);
+      }, 900);
     } else {
       boardActionPanel.classList.remove('hidden');
     }
@@ -604,8 +620,8 @@
     boardState.diceAnim = {
       active: true,
       elapsed: 0,
-      rollDuration: 0.76,
-      holdDuration: 0.7,
+      rollDuration: 0.85,
+      holdDuration: 0.85,
       progress: 0,
       shownValue: 1,
       finalValue,
@@ -621,6 +637,7 @@
 
   btnRollDice.addEventListener('click', triggerDiceRoll);
 
+  // Smooth, relaxed step-by-step board movement (~0.49s per hop + live stepsLeft counter!)
   function movePawnSteps(player, stepsDelta, onDone) {
     if (stepsDelta === 0) {
       onDone();
@@ -629,11 +646,13 @@
     const dir = stepsDelta > 0 ? 1 : -1;
     let remaining = Math.abs(stepsDelta);
     player.animating = true;
+    player.stepsLeft = remaining;
 
     function nextHop() {
       const targetIdx = Math.max(0, Math.min(boardState.totalTiles, player.tile + dir));
       if (remaining <= 0 || targetIdx === player.tile) {
         player.animating = false;
+        player.stepsLeft = 0;
         player.renderPos = null;
         updateBoardHud();
         onDone();
@@ -643,31 +662,36 @@
       const fromTile = boardState.tiles[player.tile];
       const toTile = boardState.tiles[targetIdx];
       player.facing = toTile.x >= fromTile.x ? 1 : -1;
+      player.stepsLeft = remaining;
 
-      const hopDur = 185;
+      const hopDur = 370; // Gentle, easy-to-follow jump arc!
       const startT = performance.now();
       SketchAudio.hop(targetIdx);
 
       function stepFrame(now) {
-        const t = Math.min(1, (now - startT) / hopDur);
-        const arc = Math.sin(t * Math.PI) * -22;
+        const rawT = Math.min(1, (now - startT) / hopDur);
+        // Smooth ease-in-out horizontal, high parabolic hop vertical
+        const ease = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+        const arc = Math.sin(rawT * Math.PI) * -28;
         player.renderPos = {
-          x: fromTile.x + (toTile.x - fromTile.x) * t,
-          y: fromTile.y - 12 + (toTile.y - fromTile.y) * t + arc
+          x: fromTile.x + (toTile.x - fromTile.x) * ease,
+          y: fromTile.y - 10 + (toTile.y - fromTile.y) * ease + arc
         };
-        if (t < 1) {
+        if (rawT < 1) {
           requestAnimationFrame(stepFrame);
         } else {
           player.tile = targetIdx;
           remaining--;
+          player.stepsLeft = remaining;
           updateBoardHud();
           if (player.tile >= boardState.totalTiles) {
             player.animating = false;
+            player.stepsLeft = 0;
             player.renderPos = null;
             showVictoryScreen(player);
             return;
           }
-          setTimeout(nextHop, 30);
+          setTimeout(nextHop, 115); // Comfortable beat between each tile landing!
         }
       }
       requestAnimationFrame(stepFrame);
@@ -686,62 +710,61 @@
     if (tile.type === 'boost') {
       SketchAudio.bonus();
       player.mood = 'happy';
-      showBoardToast(`🚀 Самолётик! ${player.name} летит на +${tile.value} кл.!`, '#8ce99a');
+      showBoardToast(`🚀 Самолётик! ${player.name} летит ещё на +${tile.value} шага!`, '#8ce99a');
       spawnBoardText(tile.x, tile.y - 38, `+${tile.value} ВПЕРЁД!`, '#2b8a3e');
       setTimeout(() => {
         movePawnSteps(player, tile.value, () => {
           player.mood = 'normal';
           advanceTurn();
         });
-      }, 650);
+      }, 950);
     } else if (tile.type === 'trap') {
       SketchAudio.trap();
       player.mood = 'panic';
-      showBoardToast(`💦 Чернильная клякса! ${tile.value} кл. назад!`, '#ff8787');
+      showBoardToast(`💦 Чернильная клякса! ${tile.value} шага назад!`, '#ff8787');
       spawnBoardText(tile.x, tile.y - 38, `${tile.value} НАЗАД!`, '#c92a2a');
       setTimeout(() => {
         movePawnSteps(player, tile.value, () => {
           player.mood = 'normal';
           advanceTurn();
         });
-      }, 650);
+      }, 950);
     } else if (tile.type === 'shortcut' && tile.shortcutTo !== null) {
       const jump = tile.shortcutTo - player.tile;
       SketchAudio.bonus();
       player.mood = 'happy';
-      showBoardToast(`📎 Скрепка-мостик! Срезаем путь на +${jump} кл.!`, '#74c0fc');
+      showBoardToast(`📎 Скрепка-мостик! Срезаем путь на +${jump} шага!`, '#74c0fc');
       spawnBoardText(tile.x, tile.y - 38, 'СРЕЗКА!', '#1864ab');
       setTimeout(() => {
         movePawnSteps(player, jump, () => {
           player.mood = 'normal';
           advanceTurn();
         });
-      }, 650);
+      }, 950);
     } else if (tile.type === 'reroll') {
       SketchAudio.bonus();
       showBoardToast(`🎲 Пружинка! ${player.name} бросает кубик ещё раз!`, '#ffe066');
       spawnBoardText(tile.x, tile.y - 38, 'ЕЩЁ ХОД!', '#e67700');
-      setTimeout(beginPlayerTurn, 850);
+      setTimeout(beginPlayerTurn, 1050);
     } else if (tile.type === 'surprise') {
       SketchAudio.surprise();
-      // Interactive Phone Choice Surprise if player is on a smartphone!
       const others = boardState.players.filter((o) => o.id !== player.id && o.tile > 0);
-      if (player.controlMode === 'phone' && others.length > 0 && Math.random() < 0.55) {
+      if (player.controlMode === 'phone' && others.length > 0 && Math.random() < 0.58) {
         promptPhoneSurpriseTarget(player, others);
         return;
       }
 
       const roll = Math.floor(Math.random() * 3);
       if (roll === 0) {
-        showBoardToast('🎁 Сюрприз: Реактивный карандаш! +3 клетки!', '#d0bfff');
-        spawnBoardText(tile.x, tile.y - 38, 'СЮРПРИЗ +3!', '#5f3dc4');
-        setTimeout(() => movePawnSteps(player, 3, advanceTurn), 700);
+        showBoardToast('🎁 Сюрприз: Реактивный карандаш! +4 шага вперёд!', '#d0bfff');
+        spawnBoardText(tile.x, tile.y - 38, 'СЮРПРИЗ +4!', '#5f3dc4');
+        setTimeout(() => movePawnSteps(player, 4, advanceTurn), 950);
       } else if (roll === 1) {
         player.diceBonus += 3;
         updateBoardHud();
         showBoardToast(`🎁 Золотой запас для ${player.name}: +3 к следующему кубику!`, '#ffe066');
         spawnBoardText(tile.x, tile.y - 38, '+3 К КУБИКУ!', '#e67700');
-        setTimeout(advanceTurn, 950);
+        setTimeout(advanceTurn, 1100);
       } else {
         const ahead = boardState.players
           .filter((o) => o !== player && o.tile > player.tile)
@@ -752,23 +775,23 @@
           ahead.tile = tmp;
           updateBoardHud();
           showBoardToast(`🎁 Рокировка! ${player.name} поменялся местами с ${ahead.name}!`, '#d0bfff');
-          setTimeout(advanceTurn, 1100);
+          setTimeout(advanceTurn, 1250);
         } else {
-          showBoardToast('🎁 Бонус лидера: +2 клетки вперёд!', '#8ce99a');
-          setTimeout(() => movePawnSteps(player, 2, advanceTurn), 700);
+          showBoardToast('🎁 Бонус лидера: +3 шага вперёд!', '#8ce99a');
+          setTimeout(() => movePawnSteps(player, 3, advanceTurn), 950);
         }
       }
     } else {
-      setTimeout(advanceTurn, 360);
+      setTimeout(advanceTurn, 520);
     }
   }
 
   function promptPhoneSurpriseTarget(player, others) {
-    showBoardToast(`📱 ${player.name} выбирает на телефоне, кому кинуть кляксу (-2 кл.)!`, '#d0bfff', 9000);
+    showBoardToast(`📱 ${player.name} выбирает на телефоне, кому кинуть кляксу (-3 шага)!`, '#d0bfff', 9500);
     let resolved = false;
     const autoTimeout = setTimeout(() => {
       if (!resolved) finishPick(others[0].id);
-    }, 10000);
+    }, 10500);
 
     function finishPick(targetId) {
       if (resolved) return;
@@ -778,13 +801,13 @@
       syncPhones();
       const victim = boardState.players.find((p) => p.id === targetId) || others[0];
       SketchAudio.trap();
-      showBoardToast(`💦 ${player.name} подбросил кляксу игроку ${victim.name} (-2 кл.)!`, '#ff8787');
-      movePawnSteps(victim, -2, advanceTurn);
+      showBoardToast(`💦 ${player.name} подбросил кляксу игроку ${victim.name} (-3 шага)!`, '#ff8787');
+      movePawnSteps(victim, -3, advanceTurn);
     }
 
     activeSurpriseChoice = {
       chooserToken: player.token,
-      prompt: '💦 Кому подкинуть кляксу (-2 клетки)?',
+      prompt: '💦 Кому подбросить кляксу (-3 шага)?',
       targets: others.map((o) => ({ id: o.id, name: o.name, tile: o.tile, badgeColor: o.badgeColor })),
       resolve: finishPick
     };
@@ -833,8 +856,8 @@
     mgRewardText.textContent = isPractice
       ? 'Тренировочный раунд всей семьёй!'
       : activePlayers.length >= 5
-        ? '🥇 1 м: +2 кл. и +2🎲 • 🥈 2 м: +1 кл. и +1🎲 • 🥉 3 м: +1🎲'
-        : '🥇 1 место: +2 клетки и +2 к кубику! (🥈 2 место: +1 к кубику)';
+        ? '🥇 1 м: +3 шага и +2🎲 • 🥈 2 м: +2 шага и +1🎲 • 🥉 3 м: +1🎲'
+        : '🥇 1 место: +3 шага вперёд и +2 к кубику! (🥈 2 место: +1 к кубику)';
 
     mgControlsList.innerHTML = activePlayers
       .map((p) => {
@@ -894,9 +917,9 @@
         if (practiceMode) {
           rewardLabel = r.rank === 1 ? '🥇 Чемпион!' : `${r.rank} место`;
         } else if (r.rank === 1) {
-          rewardLabel = '🥇 +2 клетки и +2 🎲';
+          rewardLabel = '🥇 +3 шага и +2 🎲';
         } else if (r.rank === 2 && rankings.length >= 3) {
-          rewardLabel = bigFamily ? '🥈 +1 клетка и +1 🎲' : '🥈 +1 🎲';
+          rewardLabel = bigFamily ? '🥈 +2 шага и +1 🎲' : '🥈 +1 🎲';
         } else if (r.rank === 3 && bigFamily) {
           rewardLabel = '🥉 +1 🎲';
         }
@@ -915,10 +938,10 @@
       rankings.forEach((r) => {
         if (r.rank === 1) {
           r.player.diceBonus += 2;
-          lastMgRecipients.push({ player: r.player, steps: 2 });
+          lastMgRecipients.push({ player: r.player, steps: 3 });
         } else if (r.rank === 2 && rankings.length >= 3) {
           r.player.diceBonus += 1;
-          if (bigFamily) lastMgRecipients.push({ player: r.player, steps: 1 });
+          if (bigFamily) lastMgRecipients.push({ player: r.player, steps: 2 });
         } else if (r.rank === 3 && bigFamily) {
           r.player.diceBonus += 1;
         }
@@ -944,7 +967,6 @@
     boardHud.classList.remove('hidden');
     updateBoardHud();
 
-    // Step winners forward sequentially!
     const queue = [...lastMgRecipients];
     lastMgRecipients = [];
 
@@ -954,7 +976,7 @@
         return;
       }
       const item = queue.shift();
-      showBoardToast(`🏆 Награда мини-игры: ${item.player.name} шагает на +${item.steps} кл.!`, '#ffe066');
+      showBoardToast(`🏆 Награда мини-игры: ${item.player.name} шагает на +${item.steps}!`, '#ffe066');
       movePawnSteps(item.player, item.steps, runNextBonusMove);
     }
 
@@ -971,7 +993,7 @@
         <div class="practice-mg-item" data-id="${m.id}">
           <div class="practice-mg-icon">${m.icon}</div>
           <strong>${m.title}</strong>
-          <span style="font-size:0.82rem;color:#4e545f">${m.desc.slice(0, 76)}...</span>
+          <span style="font-size:0.82rem;color:#4e545f">${m.desc.slice(0, 82)}...</span>
         </div>
       `
     ).join('');
@@ -1006,7 +1028,7 @@
         (p, idx) => `
         <div class="result-row ${idx === 0 ? 'rank-1' : ''}">
           <span><strong>${idx + 1} место</strong> • ${p.name} (${p.charName})</span>
-          <span>Кл. ${p.tile}/${boardState.totalTiles} • Побед: ${p.mgWins}</span>
+          <span>Шаг ${p.tile}/${boardState.totalTiles} • Побед: ${p.mgWins}</span>
         </div>
       `
       )
@@ -1173,7 +1195,7 @@
       MiniGames.renderSession(gameCtx, mgSession, timeSec);
 
       phoneSyncAccum += dt;
-      if (mgSession.dirtyPhoneSync || phoneSyncAccum >= 0.25) {
+      if (mgSession.dirtyPhoneSync || phoneSyncAccum >= 0.22) {
         mgSession.dirtyPhoneSync = false;
         phoneSyncAccum = 0;
         syncPhones();

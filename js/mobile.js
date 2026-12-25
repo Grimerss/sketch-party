@@ -1,14 +1,16 @@
-// Mobile Phone Controller Logic (?room=XXXX)
+// Mobile Phone Controller Logic v3 (?room=XXXX) — 18 Heroes, 16 Emotions, 5 Family Mini-Games
 const MobileController = (() => {
   let active = false;
   let joined = false;
   let charIdx = Math.floor(Math.random() * Sketch.CHARACTERS.length);
   let playerName = '';
-  let padMode = 'joystick'; // 'joystick' | 'dpad'
+  let padMode = 'joystick';
   let joyVec = { dx: 0, dy: 0 };
   let moveSendInterval = null;
   let lastQuizQIdx = -1;
   let answeredQuizIdx = -1;
+  let lastReactGoKey = '';
+  let hadBombLastSync = false;
 
   function vibrate(pattern) {
     if (navigator.vibrate) {
@@ -28,14 +30,12 @@ const MobileController = (() => {
     const params = new URLSearchParams(window.location.search);
     const roomCode = (params.get('room') || '').trim().toUpperCase();
 
-    // Hide Host UI, Show Mobile Controller UI
     document.getElementById('screen-lobby').classList.remove('active');
     document.getElementById('screen-lobby').classList.add('hidden');
     document.getElementById('screen-game').classList.add('hidden');
     document.getElementById('host-top-controls').classList.add('hidden');
     document.getElementById('screen-mobile').classList.remove('hidden');
 
-    // Restore saved player name & character
     try {
       const savedName = localStorage.getItem('sketch_party_name');
       const savedChar = localStorage.getItem('sketch_party_char');
@@ -54,6 +54,8 @@ const MobileController = (() => {
       const ch = Sketch.CHARACTERS[charIdx];
       document.getElementById('mob-char-name').textContent = ch.name;
       document.getElementById('mob-char-quirk').textContent = ch.quirk;
+      const counter = document.getElementById('mob-char-counter');
+      if (counter) counter.textContent = `(${charIdx + 1}/${Sketch.CHARACTERS.length})`;
     }
     updateCharPreviewText();
 
@@ -92,27 +94,23 @@ const MobileController = (() => {
       showMobView('board');
     });
 
-    // Edit hero button while in lobby
     document.getElementById('mob-btn-edit').addEventListener('click', () => {
       SketchAudio.click();
       showMobView('join');
     });
 
-    // Wave on TV button!
     document.getElementById('mob-btn-wave').addEventListener('click', () => {
       SketchAudio.hop(2);
       vibrate(35);
       PartyNet.clientSend({ type: 'wave' });
     });
 
-    // Start match from phone!
     document.getElementById('mob-btn-host-start').addEventListener('click', () => {
       SketchAudio.bonus();
       vibrate(60);
       PartyNet.clientSend({ type: 'start_match' });
     });
 
-    // Roll Dice button + Shake-to-roll!
     const btnRoll = document.getElementById('mob-btn-roll');
     btnRoll.addEventListener('click', () => {
       SketchAudio.diceLand();
@@ -124,21 +122,19 @@ const MobileController = (() => {
       if (document.getElementById('mob-roll-box').classList.contains('hidden')) return;
       const acc = ev.accelerationIncludingGravity;
       if (!acc) return;
-      const mag = Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0);
-      if (mag > 23) {
+      if (Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0) > 23) {
         vibrate(70);
         PartyNet.clientSend({ type: 'roll_dice' });
       }
     });
 
-    // Confirm modal button (Start mini-game / Continue back to board)
     document.getElementById('mob-btn-confirm-modal').addEventListener('click', () => {
       SketchAudio.click();
       vibrate(40);
       PartyNet.clientSend({ type: 'modal_confirm' });
     });
 
-    // Emoji reactions
+    // 16 Expressive Emoji Reactions!
     document.querySelectorAll('.mob-emoji-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         SketchAudio.click();
@@ -147,17 +143,15 @@ const MobileController = (() => {
       });
     });
 
-    // Setup Touch Joystick & D-Pad
     setupJoystickControls();
-    setupTapperControls();
+    setupTapperAndReactionControls();
 
-    // Connect to Host Room!
     PartyNet.startClient(roomCode, {
       onStatus(st) {
         if (st.status === 'connected' || st.status === 'connected_local') {
           connBadge.textContent = `🟢 Комната ${roomCode}`;
           connBadge.style.background = '#8ce99a';
-          if (joined) sendJoinPacket(); // auto-rejoin on reconnect!
+          if (joined) sendJoinPacket();
         } else if (st.status === 'connecting' || st.status === 'reconnecting') {
           connBadge.textContent = `🟡 Связь (${roomCode})...`;
           connBadge.style.background = '#ffe066';
@@ -171,7 +165,6 @@ const MobileController = (() => {
       }
     });
 
-    // Animate character preview on join screen
     function animLoop(now) {
       if (!document.getElementById('mob-view-join').classList.contains('hidden')) {
         avatarCtx.clearRect(0, 0, avatarCanvas.width, avatarCanvas.height);
@@ -189,7 +182,7 @@ const MobileController = (() => {
   }
 
   function showMobView(viewName) {
-    ['join', 'board', 'joystick', 'quiz', 'tapper'].forEach((v) => {
+    ['join', 'board', 'joystick', 'quiz', 'tapper', 'reaction'].forEach((v) => {
       document.getElementById('mob-view-' + v).classList.toggle('hidden', v !== viewName);
     });
   }
@@ -234,7 +227,6 @@ const MobileController = (() => {
       base.setPointerCapture(e.pointerId);
       updateKnobFromEvent(e);
     });
-
     base.addEventListener('pointermove', (e) => {
       if (e.pointerId !== activePointer) return;
       updateKnobFromEvent(e);
@@ -246,11 +238,9 @@ const MobileController = (() => {
       knob.style.transform = 'translate(0px, 0px)';
       setJoyVector(0, 0);
     }
-
     base.addEventListener('pointerup', releaseKnob);
     base.addEventListener('pointercancel', releaseKnob);
 
-    // D-Pad buttons
     const activeDirs = new Set();
     function recomputeDpad() {
       let x = 0, y = 0;
@@ -297,12 +287,21 @@ const MobileController = (() => {
     }
   }
 
-  function setupTapperControls() {
+  function setupTapperAndReactionControls() {
+    // Pure Balloon Race button
     const tapBtn = document.getElementById('mob-btn-rapid-tap');
     tapBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      vibrate(18);
+      vibrate(15);
       PartyNet.clientSend({ type: 'rapid_tap' });
+    });
+
+    // First Press Reflex button (uses pointerdown for instant 0ms latency!)
+    const reactBtn = document.getElementById('mob-btn-reaction');
+    reactBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      vibrate(35);
+      PartyNet.clientSend({ type: 'reaction_press' });
     });
   }
 
@@ -317,19 +316,16 @@ const MobileController = (() => {
       document.getElementById('mob-me-name').textContent = `${me.name} (${me.charName})`;
       document.getElementById('mob-me-stats').textContent = st.mode === 'lobby'
         ? 'В лобби'
-        : `Кл. ${me.tile}/${st.totalTiles || 34}`;
+        : `Шаг ${me.tile}/${st.totalTiles || 65}`;
     }
 
-    // 1. Lobby Phase
     if (st.mode === 'lobby') {
       showMobView('board');
       toggleBoardBoxes('mob-lobby-box');
-      const startBtn = document.getElementById('mob-btn-host-start');
-      startBtn.classList.toggle('hidden', (st.playerCount || 0) < 2);
+      document.getElementById('mob-btn-host-start').classList.toggle('hidden', (st.playerCount || 0) < 2);
       return;
     }
 
-    // 2. Modal Confirmation on Host (Mini-Game Intro or Results or Victory)
     if (st.modal) {
       showMobView('board');
       toggleBoardBoxes('mob-modal-confirm-box');
@@ -339,7 +335,7 @@ const MobileController = (() => {
       return;
     }
 
-    // 3. Active Mini-Game Phase!
+    // Active Mini-Game!
     if (st.mode === 'minigame' && st.mg) {
       const mg = st.mg;
       if (mg.controlType === 'joystick') {
@@ -347,42 +343,74 @@ const MobileController = (() => {
         document.getElementById('mob-joy-title').textContent = mg.title;
         const alertEl = document.getElementById('mob-joy-status');
         if (me && me.mgAlive === false) {
-          alertEl.textContent = '☠️ Ты выбыл в этом раунде — болеем за семью!';
+          alertEl.textContent = '☠️ Ты выбыл в этом раунде — болеем за остальных!';
           alertEl.style.background = '#dee2e6';
-        } else if (me && me.hasBomb) {
-          alertEl.textContent = '💣 У ТЕБЯ БОМБА! ДОГОНЯЙ СОПЕРНИКОВ!';
-          alertEl.style.background = '#ff8787';
+        } else if (mg.gameId === 'hot_bomb') {
+          if (me && me.hasBomb) {
+            if (!hadBombLastSync) vibrate([90, 40, 120]);
+            hadBombLastSync = true;
+            alertEl.textContent = `💣 БОМБА У ТЕБЯ (${mg.bombSeconds || ''}с)! ДОГОНИ ЛЮБОГО!`;
+            alertEl.style.background = '#ff8787';
+          } else {
+            hadBombLastSync = false;
+            alertEl.textContent = mg.bombHolderName
+              ? `🏃 Убегай! Бомба сейчас у: ${mg.bombHolderName}`
+              : '✨ Разбегайтесь!';
+            alertEl.style.background = '#d3f9d8';
+          }
         } else {
-          alertEl.textContent = mg.hint || 'Беги и уворачивайся!';
+          alertEl.textContent = '🎲 Уходи с мигающих кубиков за 3 секунды!';
           alertEl.style.background = '#fff3bf';
+        }
+      } else if (mg.controlType === 'tapper') {
+        showMobView('tapper');
+        const pct = me && me.balloonPct !== undefined ? me.balloonPct : 0;
+        document.getElementById('mob-tap-banner').textContent = `🎈 Твой шар: ${pct}% — Первым накачай до 100%!`;
+      } else if (mg.controlType === 'reaction') {
+        showMobView('reaction');
+        document.getElementById('mob-react-round').textContent = `⚡ Кто Первый Нажмёт! • Раунд ${mg.reactRound}/3`;
+        const btn = document.getElementById('mob-btn-reaction');
+        const ico = document.getElementById('mob-react-icon');
+        const lbl = document.getElementById('mob-react-label');
+        const sub = document.getElementById('mob-react-sub');
+
+        btn.className = 'mob-giant-tap-btn';
+        const mySt = me ? me.reactState : 'waiting';
+
+        if (mySt === 'falsestart') {
+          btn.classList.add('state-false');
+          ico.textContent = '🚨😵';
+          lbl.textContent = 'ФАЛЬСТАРТ!';
+          sub.textContent = 'Нажал раньше сигнала! Ждём следующий раунд...';
+        } else if (mySt === 'pressed') {
+          btn.classList.add('state-done');
+          ico.textContent = '⚡🏆';
+          lbl.textContent = `${((me.reactMs || 0) / 1000).toFixed(2)} сек!`;
+          sub.textContent = 'Отличная реакция! Смотри место на ТВ!';
+        } else if (mg.reactSubPhase === 'go') {
+          btn.classList.add('state-go');
+          ico.textContent = '🟢⚡';
+          lbl.textContent = 'ЖМИ СЕЙЧАС!!';
+          sub.textContent = 'БЫСТРЕЕ ВСЕХ!';
+          const goKey = `go_${mg.reactRound}`;
+          if (lastReactGoKey !== goKey) {
+            lastReactGoKey = goKey;
+            vibrate(80);
+          }
+        } else {
+          btn.classList.add('state-stop');
+          ico.textContent = '🔴✋';
+          lbl.textContent = 'ЖДИ ЗЕЛЁНЫЙ...';
+          sub.textContent = 'Палец наготове, НЕ ЖМИ раньше!';
         }
       } else if (mg.controlType === 'quiz') {
         showMobView('quiz');
         renderQuizOnPhone(mg);
-      } else if (mg.controlType === 'tapper') {
-        showMobView('tapper');
-        const btn = document.getElementById('mob-btn-rapid-tap');
-        const lbl = document.getElementById('mob-tap-label');
-        const ico = document.getElementById('mob-tap-icon');
-        const ban = document.getElementById('mob-tap-banner');
-        if (mg.redLight) {
-          btn.classList.remove('state-go');
-          btn.classList.add('state-stop');
-          ico.textContent = '🛑🌵';
-          lbl.textContent = 'СТОП! НЕ ЖМИ!';
-          ban.textContent = '🌵 Кактус смотрит — замри!';
-        } else {
-          btn.classList.remove('state-stop');
-          btn.classList.add('state-go');
-          ico.textContent = '🎈👆';
-          lbl.textContent = 'КАЧАЙ БЫСТРЕЕ!';
-          ban.textContent = `🎈 Надуто: ${me && me.balloonPct !== undefined ? me.balloonPct : 0}%`;
-        }
       }
       return;
     }
 
-    // 4. Board Turn Phase
+    // Board Turn Phase
     showMobView('board');
     if (st.surpriseChoice && me && st.surpriseChoice.chooserToken === PartyNet.getClientToken()) {
       toggleBoardBoxes('mob-target-box');
@@ -394,7 +422,7 @@ const MobileController = (() => {
         b.type = 'button';
         b.className = 'sketch-btn';
         b.style.background = t.badgeColor;
-        b.textContent = `${t.name} (Кл. ${t.tile})`;
+        b.textContent = `${t.name} (Шаг ${t.tile})`;
         b.addEventListener('click', () => {
           vibrate(45);
           PartyNet.clientSend({ type: 'surprise_target', targetId: t.id });
